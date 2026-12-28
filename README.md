@@ -33,7 +33,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `release/` | 설치용 APK |
+| [Releases](https://github.com/seotaeyoung/face-door-app/releases/latest) | 설치용 APK |
 | `app/` | 안드로이드 앱 소스 (Flutter + Kotlin) |
 | `server/api.py` | 앱이 접속하는 API 서버 |
 | `server/patch_for_app.py` | 기존 인식 프로그램에 앱 연동 기능(실시간 화면, Unknown 수집)을 추가하는 패치 |
@@ -94,7 +94,7 @@ Tailscale이 켜진 기기의 브라우저에서 `http://<소형PC_Tailscale_IP>
 1. **Tailscale** 앱 설치 후 로그인합니다.
    - 내 폰: 소형 PC와 같은 계정
    - 가족 폰: 가족이 자기 계정으로 가입 → 관리 페이지(login.tailscale.com) Machines에서 소형 PC의 **··· → Share**로 초대 (소형 PC 하나만 접근 가능)
-2. [`release/hyeongwan-1.0.3.apk`](release/) 를 폰에 받아 설치합니다.
+2. **[최신 APK 받기 (Releases)](https://github.com/seotaeyoung/face-door-app/releases/latest)** 에서 `hyeongwan-1.0.3.apk` 를 폰에 받아 설치합니다.
    - 삼성 폰에서 **"Unknown app blocked / 자동 차단"** 이 뜨면: 설정 → 보안 및 개인정보 보호 → **자동 차단**을 잠깐 끄고 설치한 뒤 다시 켭니다.
    - **"Play 프로텍트"** 경고가 뜨면: 세부정보 → **그래도 설치**.
 3. 앱 → **설정** 탭 → 서버 주소 `http://<소형PC_Tailscale_IP>:8000`, **접속 토큰** 입력 → **저장하고 연결 확인**
