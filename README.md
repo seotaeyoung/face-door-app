@@ -25,7 +25,7 @@
 |---|---|
 | 얼굴 인식 | InsightFace. 찾기는 buffalo_s(320), 비교는 buffalo_l(ArcFace). CPU만으로 동작 (Intel N200에서 1명 약 0.7초) |
 | 판단 | 등록 얼굴과 유사도 0.45 이상이면 열기. 같은 사람이 서 있는 동안은 한 번만 열림 |
-| 주기적 학습 | 확실히 인식된 얼굴(직접 등록 사진 대비 0.60 이상)만 자동 수집, 매일 03:30에 갱신 (30일 지난 자동 사진은 정리) |
+| 주기적 학습 | 문이 열린 얼굴 중 직접 등록 사진 대비 0.40 이상을 자동 수집. 사람당 60장까지 채우고, 다 차면 가장 점수가 낮은 사진과 비교해 더 높으면 교체. 매일 03:30에 갱신 (30일 지난 자동 사진 정리) |
 | 앱 | Flutter (Android). 실시간 화면, 기록, Unknown 방문자 지정, PIN 원격 열기, 하루 한 번 알림 |
 | 원격 접속 | Tailscale. 외부 인터넷에는 아무 포트도 열지 않음 |
 
@@ -37,6 +37,7 @@
 | `app/` | 안드로이드 앱 소스 (Flutter + Kotlin) |
 | `server/api.py` | 앱이 접속하는 API 서버 |
 | `server/patch_for_app.py` | 기존 인식 프로그램에 앱 연동 기능(실시간 화면, Unknown 수집)을 추가하는 패치 |
+| `server/patch_v5.py` | Unknown 수집 기준 완화 (얼굴로 보이면 점수와 상관없이 저장) |
 | `tools/face_register.bat` | 윈도우에서 더블클릭으로 얼굴 등록 (SSH 접속 + 브라우저 미리보기) |
 
 ---
@@ -57,6 +58,7 @@ scp server\api.py server\patch_for_app.py <사용자>@<소형PC_Tailscale_IP>:~/
 cd ~/face_ai && source venv/bin/activate
 pip install fastapi uvicorn
 python patch_for_app.py      # 앱 실시간 화면 + Unknown 수집 추가
+python patch_v5.py           # Unknown 수집 기준 완화 (1.0.4부터)
 python api.py token          # 앱 서버 주소와 접속 토큰 표시 (토큰은 따로 적어 두기)
 python api.py setpin         # 원격 문 열기 PIN 설정 (숫자 4~8자리)
 
@@ -94,7 +96,7 @@ Tailscale이 켜진 기기의 브라우저에서 `http://<소형PC_Tailscale_IP>
 1. **Tailscale** 앱 설치 후 로그인합니다.
    - 내 폰: 소형 PC와 같은 계정
    - 가족 폰: 가족이 자기 계정으로 가입 → 관리 페이지(login.tailscale.com) Machines에서 소형 PC의 **··· → Share**로 초대 (소형 PC 하나만 접근 가능)
-2. **[최신 APK 받기 (Releases)](https://github.com/seotaeyoung/face-door-app/releases/latest)** 에서 `hyeongwan-1.0.3.apk` 를 폰에 받아 설치합니다.
+2. **[최신 APK 받기 (Releases)](https://github.com/seotaeyoung/face-door-app/releases/latest)** 에서 `hyeongwan-1.0.4.apk` 를 폰에 받아 설치합니다.
    - 삼성 폰에서 **"Unknown app blocked / 자동 차단"** 이 뜨면: 설정 → 보안 및 개인정보 보호 → **자동 차단**을 잠깐 끄고 설치한 뒤 다시 켭니다.
    - **"Play 프로텍트"** 경고가 뜨면: 세부정보 → **그래도 설치**.
 3. 앱 → **설정** 탭 → 서버 주소 `http://<소형PC_Tailscale_IP>:8000`, **접속 토큰** 입력 → **저장하고 연결 확인**
@@ -108,7 +110,7 @@ Tailscale이 켜진 기기의 브라우저에서 `http://<소형PC_Tailscale_IP>
 | 현관 | 실시간 카메라(0.7초 갱신), 얼굴 인식·카메라·NodeMCU 상태, 오늘 열린 횟수, **PIN 문 열기** (5회 틀리면 10분 잠금) |
 | 기록 | 얼굴 인식 열림, 앱 원격 열기, 실패·경고, 학습 수집, 방문자 지정 |
 | 방문자 | Unknown으로 찍힌 사람을 사람별로 묶어 표시 → **가족이에요 / 새 사람 / 계속 Unknown / 삭제** 지정. 지정하면 바로 다시 학습 |
-| 설정 | 서버·토큰, 알림, 등록된 가족 목록 |
+| 설정 | 서버·토큰, 알림, 등록된 가족 목록. **가족을 누르면 학습된 사진**(자동 학습 / 직접 등록, 점수 표시, 0.40 미만 빨간색)을 보고 잘못된 사진을 지울 수 있음 |
 
 알림: 매일 밤 9시 이후 지정할 방문자가 있으면 요약 알림, 문 열기 실패 같은 경고는 15분 안에 알림 (Firebase 없이 WorkManager로 서버를 확인).
 
@@ -126,6 +128,7 @@ Tailscale이 켜진 기기의 브라우저에서 `http://<소형PC_Tailscale_IP>
 
 | 증상 | 원인 / 해결 |
 |---|---|
+| 방문자 탭에 Unknown이 안 모임 | `patch_v5.py` 적용 여부 확인: `grep -c "Unknown 저장" ~/face_ai/recognize.py` |
 | 앱이 켜지자마자 꺼짐 (1.0.2 이하) | R8이 WorkManager DB 생성자를 제거한 문제 → **1.0.3**에서 `proguard-rules.pro`로 해결 |
 | "서버에 연결할 수 없어요" + 브라우저에서 `ERR_CONNECTION_REFUSED` | 폰→소형 PC는 연결됨, 앱 서버가 꺼져 있음 → `systemctl status face-api`, `journalctl -u face-api -n 20` |
 | 브라우저에서 응답 없음(타임아웃) | 폰의 Tailscale이 꺼져 있음 |
@@ -141,3 +144,10 @@ flutter build apk --release        # build/app/outputs/flutter-apk/app-release.a
 ```
 
 Flutter 3.50, Android SDK 36, JDK 17 이상. 릴리스 빌드는 현재 디버그 키로 서명되어 있습니다.
+
+## 변경 기록
+
+| 버전 | 날짜 | 내용 |
+|---|---|---|
+| 1.0.4 | 2026-12-29 | 설정 → 가족을 누르면 학습된 사진 보기·지우기. Unknown 수집 기준 완화 (`patch_v5.py`) |
+| 1.0.3 | 2026-12-28 | 첫 공개 버전. 시작 시 충돌(R8) 수정 |

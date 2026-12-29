@@ -306,6 +306,62 @@ def make_app():
             raise HTTPException(404)
         return FileResponse(m[len(m) // 2], media_type="image/jpeg")
 
+    def _stem_time(stem):
+        m = re.search(r"(\d{8})_(\d{6})", stem)
+        return stem_time(m.group(1) + "_" + m.group(2)) if m else ""
+
+    @app.get("/api/family/{name}/photos", dependencies=A)
+    def fam_photos(name: str):
+        if name not in family():
+            raise HTTPException(404, "등록된 가족이 아니에요")
+        mf = sorted((FACES / name / "manual").glob("*.npy"))
+        af = sorted((FACES / name / "auto").glob("*.npy"))
+        M = np.array([np.load(x) for x in mf], np.float32) if mf else None
+        out = []
+        for kind, fs in (("manual", mf), ("auto", af)):
+            for i, x in enumerate(fs):
+                if not x.with_suffix(".jpg").exists():
+                    continue
+                sc = None
+                if M is not None:
+                    s = M @ np.load(x)
+                    if kind == "manual":
+                        s = np.delete(s, i)              # 자기 자신 제외
+                    sc = round(float(s.max()), 3) if s.size else None
+                out.append({"kind": kind, "file": x.stem, "score": sc, "time": _stem_time(x.stem),
+                            "from_visitor": x.stem.startswith("v_")})
+        out.sort(key=lambda d: (d["kind"] != "manual", d["time"]), reverse=False)
+        return {"name": name, "manual": len(mf), "auto": len(af), "photos": out}
+
+    def _photo_path(name, kind, file):
+        if name not in family() or kind not in ("manual", "auto") or not re.fullmatch(r"[\w\-]+", file):
+            raise HTTPException(404)
+        return FACES / name / kind / file
+
+    @app.get("/api/family/{name}/photo/{kind}/{file}", dependencies=A)
+    def fam_photo(name: str, kind: str, file: str):
+        f = _photo_path(name, kind, file).with_suffix(".jpg")
+        if not f.exists():
+            raise HTTPException(404)
+        return FileResponse(f, media_type="image/jpeg")
+
+    @app.post("/api/family/{name}/photo/{kind}/{file}/delete", dependencies=A)
+    def fam_photo_delete(name: str, kind: str, file: str):
+        base = _photo_path(name, kind, file)
+        if not base.with_suffix(".npy").exists():
+            raise HTTPException(404, "이미 지워진 사진이에요")
+        if kind == "manual" and len(list((FACES / name / "manual").glob("*.npy"))) <= 1:
+            raise HTTPException(400, "직접 등록 사진이 하나뿐이라 지울 수 없어요")
+        with lock:
+            for ext in (".npy", ".jpg"):
+                x = base.with_suffix(ext)
+                if x.exists():
+                    x.unlink()
+            for x in (FACES / name / "aug").glob(f"{file}_*.npy"):
+                x.unlink()
+        rebuild(f"{name} 사진 삭제 ({'직접 등록' if kind == 'manual' else '자동 학습'})")
+        return {"ok": True, "message": "사진을 지웠어요. 1~2분 안에 인식에 반영돼요."}
+
     @app.get("/api/visitors", dependencies=A)
     def visitors():
         st = refresh_clusters()

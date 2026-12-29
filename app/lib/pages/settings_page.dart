@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../main.dart';
 import '../widgets.dart';
+import 'family_page.dart';
 
 /// 설정 탭: 서버 주소·토큰, 알림 권한, 가족 목록
 class SettingsPage extends StatefulWidget {
@@ -106,10 +107,15 @@ class _SettingsPageState extends State<SettingsPage> {
               leading: CircleAvatar(child: ClipOval(child: AuthImage('/api/family/${f['name']}/thumb.jpg', fit: BoxFit.cover))),
               title: Text(f['name']),
               subtitle: Text('직접 등록 ${f['manual']}장 · 자동 학습 ${f['auto']}장'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => FamilyPage(name: f['name'])));
+                _loadFamily();
+              },
             );
           }),
         const SizedBox(height: 12),
-        Text('새 가족은 앱의 방문자 탭에서 지정하거나, PC의 face_register.bat으로 등록해요.',
+        Text('가족을 누르면 학습된 사진을 볼 수 있어요. 새 가족은 앱의 방문자 탭에서 지정하거나, PC의 face_register.bat으로 등록해요.',
             style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
       ],
     );
